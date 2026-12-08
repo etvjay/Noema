@@ -21,6 +21,8 @@ and must never use arbitrary JSON.stringify output as canonical JSON.
 The object root hashes this projection:
 
 ~~~text
+domain
+hashingVersion
 id
 version
 classification
@@ -43,6 +45,10 @@ verification.verifierVersion
 verification.checks
 ~~~
 
+`domain` is `noema:economic-object:v1`. `hashingVersion` is `noema-hashing-v1`.
+Both keys are the first two fields of the projection. Removing either changes the
+objectRoot.
+
 createdAt, updatedAt, verification.objectRoot, and
 verification.evidenceRoot are excluded. They are operational or derived
 fields and would otherwise make a root circular or change it without a
@@ -59,6 +65,7 @@ Each evidence leaf hashes the canonical object:
 ~~~json
 {
   "domain": "noema:evidence-leaf:v1",
+  "hashingVersion": "noema-hashing-v1",
   "id": "...",
   "type": "...",
   "source": "...",
@@ -72,14 +79,29 @@ Each evidence leaf hashes the canonical object:
 }
 ~~~
 
+An absent `locator` is hashed as null. An absent `freshness` is hashed as
+`"UNKNOWN"`.
+
 Evidence leaves are sorted lexicographically by their digest. A pair is formed
 by sorting the two child digests lexicographically and hashing the canonical
-object with domain, left, and right fields. An odd final node is duplicated.
-An empty evidence set hashes the canonical object with the domain and an empty
-leaves array.
+object with `domain`, `hashingVersion`, `left`, and `right` fields. An odd final node is duplicated.
+An empty evidence set hashes the canonical object with `domain`,
+`hashingVersion`, and an empty `leaves` array.
 
 This is a sorted Merkle commitment: leaf order in the input does not change
 the evidence root, while leaf content and metadata remain committed.
+
+Each entry of `verification.checks` is hashed with only these fields: `id`, `type`,
+`subject`, `result`, `evidence`, `ruleVersion`, and `reason` when present. All other check
+fields (including timestamps) are excluded.
+
+Leaves are sorted lexicographically by digest. Each pair's children are sorted
+lexicographically. After pairing, the next layer is sorted lexicographically before the
+next round. An odd final node is duplicated.
+
+The hashing version is `noema-hashing-v1`. It is written into all four payloads
+(object projection, evidence leaf, Merkle pair, empty evidence set). A future version
+tag changes every root; roots must record the tag they were computed with.
 
 ## Replay contract
 
